@@ -27,6 +27,10 @@
       <p>Indexed reports</p>
       <ul id="corpus-list"></ul>
     </div>
+    <div class="engine" id="engine">
+      <span class="dot"></span>
+      <div><small>AI engine</small><b id="engine-name">Ask a question to check</b></div>
+    </div>
   </aside>
 
   <main>
@@ -36,6 +40,7 @@
         <h1>Ask the reports</h1>
         <p>Every figure in an answer links to the passage it came from.</p>
       </header>
+      <div class="funds" id="fund-strip" aria-label="Fund snapshot"></div>
       <form id="ask-form" class="ask">
         <label for="q" class="sr">Question</label>
         <textarea id="q" rows="2" placeholder="e.g. Rank Northvale, Halden and Corvid by DPI"></textarea>
@@ -49,12 +54,20 @@
           <label class="offline"><input type="checkbox" id="offline"> Offline baseline</label>
           <button type="submit" class="primary" id="ask-btn">Ask</button>
         </div>
-        <div class="examples" id="examples"></div>
+        <p class="agent-help" id="agent-help"></p>
+        <div class="examples"><span class="ex-label">Try</span><div id="examples"></div></div>
       </form>
       <div class="desk">
         <article class="answer-col" id="answer-col">
           <div class="empty">
-            <p>Ask about returns, fees, portfolio activity or credit quality across the five indexed fund reports. Comparisons across funds are computed from extracted figures, not guessed.</p>
+            <div class="empty-icon" aria-hidden="true">📑</div>
+            <h2>Ask anything about the five fund reports</h2>
+            <p>Returns, fees, portfolio activity or credit quality. Every sentence is cited, and comparisons across funds are computed from extracted figures, not guessed.</p>
+            <ul class="how">
+              <li><b>Plan and execute</b><span>Breaks the question into steps, extracts each figure and ranks in code. Best for comparisons.</span></li>
+              <li><b>Draft and self-check</b><span>Writes, scores itself on citations and grounding, then fixes and redrafts.</span></li>
+              <li><b>Single pass</b><span>One retrieval and one cited answer. Fastest.</span></li>
+            </ul>
           </div>
         </article>
         <aside class="evidence-col" id="evidence-col" aria-label="Source passages"></aside>

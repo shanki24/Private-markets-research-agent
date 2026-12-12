@@ -17,6 +17,15 @@ const EXAMPLES = [
   "Which has the lowest management fee: Northvale, Halden or Corvid?",
 ];
 
+const AGENT_HELP = {
+  planner: "Plans the steps, extracts each figure and ranks funds in code — best for comparisons and rankings.",
+  refine: "Drafts an answer, scores it for citations and grounded figures, then fixes and redrafts.",
+  rag: "Retrieves the top passages and writes one cited answer — the fastest option.",
+};
+const STRATEGY_COLORS = { Buyout: "#2563EB", "Growth Equity": "#7C3AED", Infrastructure: "#0F766E",
+  "Private Credit": "#B45309", Secondaries: "#BE185D" };
+const stratColor = (s) => STRATEGY_COLORS[s] || "#56676C";
+
 async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.json(); }
 
 // ---------------- routing ----------------
@@ -29,6 +38,40 @@ function route() {
 window.addEventListener("hashchange", route);
 
 // ---------------- ask ----------------
+function setAgentHelp() {
+  const a = document.querySelector("input[name=agent]:checked").value;
+  $("#agent-help").textContent = AGENT_HELP[a] || "";
+}
+document.querySelectorAll("input[name=agent]").forEach((r) => r.addEventListener("change", setAgentHelp));
+
+function renderFunds(list) {
+  const v = (f, suf) => (f && f.value != null ? `${f.value}${suf}` : "—");
+  $("#fund-strip").innerHTML = list.map((m) => `
+    <button type="button" class="fund" data-fund="${esc(m.fund_name)}" style="--c:${stratColor(m.strategy)}">
+      <span class="fund-top"><span class="tag">${esc(m.strategy)}</span><small>${esc(m.vintage)} vintage</small></span>
+      <strong>${esc(m.fund_name)}</strong>
+      <span class="kpis">
+        <span><small>Net IRR</small><b>${v(m.net_irr_pct, "%")}</b></span>
+        <span><small>TVPI</small><b>${v(m.tvpi_x, "x")}</b></span>
+        <span><small>DPI</small><b>${v(m.dpi_x, "x")}</b></span>
+      </span>
+      <small class="asof">as of ${esc(m.as_of)}</small>
+    </button>`).join("");
+  $("#fund-strip").addEventListener("click", (e) => {
+    const card = e.target.closest(".fund");
+    if (!card) return;
+    $("#q").value = `Summarise ${card.dataset.fund}'s performance: net IRR, TVPI, DPI and distributions.`;
+    $("#ask-form").requestSubmit();
+  });
+}
+
+function setEngine(model) {
+  const offline = /offline/i.test(model || "");
+  $("#engine").classList.toggle("on", !offline);
+  $("#engine").classList.toggle("off", offline);
+  $("#engine-name").textContent = offline ? "Offline baseline" : model;
+}
+
 function renderExamples() {
   $("#examples").innerHTML = EXAMPLES.map((q) => `<button type="button">${esc(q)}</button>`).join("");
   $("#examples").addEventListener("click", (e) => {
@@ -47,8 +90,10 @@ $("#ask-form").addEventListener("submit", async (e) => {
   const agent = document.querySelector("input[name=agent]:checked").value;
   const btn = $("#ask-btn");
   btn.disabled = true; btn.textContent = "Researching…";
-  $("#answer-col").innerHTML = `<p class="loading">Searching the reports and checking figures…</p>`;
-  $("#evidence-col").innerHTML = "";
+  $("#answer-col").innerHTML = `<div class="card answer-card"><div class="loading">
+      <span class="spinner" aria-hidden="true"></span>Searching the reports and checking figures…</div>
+      <div class="skel"></div><div class="skel"></div><div class="skel short"></div></div>`;
+  $("#evidence-col").innerHTML = `<h2>Source passages</h2><div class="skel-card"></div><div class="skel-card"></div>`;
   try {
     const r = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ question, agent, mode: $("#offline").checked ? "offline" : "auto" }) });
@@ -56,7 +101,8 @@ $("#ask-form").addEventListener("submit", async (e) => {
     if (data.error) throw new Error(data.error);
     renderAnswer(data);
   } catch (err) {
-    $("#answer-col").innerHTML = `<p class="error">${esc(err.message)}</p>`;
+    $("#answer-col").innerHTML = `<div class="card"><p class="error">${esc(err.message)}</p></div>`;
+    $("#evidence-col").innerHTML = "";
   } finally { btn.disabled = false; btn.textContent = "Ask"; }
 });
 
@@ -74,18 +120,29 @@ function renderAnswer(d) {
     [`Citation coverage ${pct(ev.citation_coverage ?? 0)}`, ev.citation_coverage < 1],
     [`Figures grounded ${pct(ev.numeric_grounding ?? 0)}`, ev.numeric_grounding < 1],
   ];
+  const offline = /offline/i.test(d.model || "");
+  const agentName = { planner: "Plan and execute", refine: "Draft and self-check", rag: "Single pass" }[d.agent] || d.agent;
+  setEngine(d.model);
   $("#answer-col").innerHTML = `
-    <p class="answer-text">${answerHTML}</p>
-    <div class="checks">${checks.map(([t, bad]) => `<span class="pill ${bad ? "bad" : ""}">${esc(t)}</span>`).join("")}</div>
-    <div class="meter">
-      <span>Model <b>${esc(d.model)}</b></span>
-      <span>Latency <b>${d.latency_ms} ms</b></span>
-      <span>Tokens <b>${u.input_tokens ?? 0} in / ${u.output_tokens ?? 0} out</b></span>
-      <span>LLM calls <b>${u.calls ?? 0}</b></span>
-      <span>Cost <b>$${(u.cost_usd ?? 0).toFixed(5)}</b></span>
+    <div class="card answer-card">
+      <div class="answer-head">
+        <span class="label">Answer</span>
+        <span class="badge ${offline ? "badge-off" : "badge-ai"}">${offline ? "Offline baseline" : "AI · " + esc(d.model)}</span>
+        <span class="badge badge-agent">${esc(agentName)}</span>
+      </div>
+      <p class="q-echo">${esc(d.question)}</p>
+      <p class="answer-text">${answerHTML}</p>
+      <div class="checks">${checks.map(([t, bad]) => `<span class="pill ${bad ? "bad" : ""}">${bad ? "⚠" : "✓"} ${esc(t)}</span>`).join("")}</div>
+      <div class="tiles">
+        <div class="tile"><small>Latency</small><b>${d.latency_ms.toLocaleString()} ms</b></div>
+        <div class="tile"><small>Tokens in / out</small><b>${(u.input_tokens ?? 0).toLocaleString()} / ${(u.output_tokens ?? 0).toLocaleString()}</b></div>
+        <div class="tile"><small>LLM calls</small><b>${u.calls ?? 0}</b></div>
+        <div class="tile"><small>Cost</small><b>$${(u.cost_usd ?? 0).toFixed(5)}</b></div>
+      </div>
     </div>
     ${renderTrace(d)}`;
-  $("#evidence-col").innerHTML = `<h2>Source passages</h2>` + d.sources.map((s) => {
+  const nCited = d.sources.filter((s) => citedTags.has(s.tag)).length;
+  $("#evidence-col").innerHTML = `<h2>Source passages <span class="sub">${nCited} cited · ${d.sources.length} retrieved</span></h2>` + d.sources.map((s) => {
     const cited = citedTags.has(s.tag), nums = tagNums[s.tag] || new Set();
     const body = sentencesOf(s.text).map((sent) => cited && numsIn(sent).some((n) => nums.has(n)) ? `<mark>${esc(sent)}</mark>` : esc(sent)).join(" ");
     return `<section class="passage ${cited ? "" : "dim"}" id="src-${s.tag}">
@@ -98,7 +155,7 @@ function renderTrace(d) {
   const t = d.trace;
   if (!t) return "";
   if (t.steps) {
-    return `<section class="trace"><h2>Plan (${esc(t.planner)})</h2><ol>${t.steps.map((s) => {
+    return `<section class="card trace"><h2>Plan <span class="sub">by ${esc(t.planner)}</span></h2><ol>${t.steps.map((s) => {
       let out = "";
       if (s.tool === "extract_metric") out = `${esc(s.output.fund)}: ${s.output.value ?? "not reported"}${s.output.unit === "x" ? "x" : s.output.unit === "%" ? "%" : s.output.unit === "m" ? "m" : ""}`;
       else if (s.tool === "compare") out = `Ranked ${s.output.ranking.length} funds by ${esc((FIELD_LABELS[s.metric] || s.metric).replace(/ \(.*\)$/, ""))}`;
@@ -107,7 +164,7 @@ function renderTrace(d) {
     }).join("")}</ol></section>`;
   }
   if (t.iterations) {
-    return `<section class="trace"><h2>Self-check rounds</h2><ol>${t.iterations.map((i) =>
+    return `<section class="card trace"><h2>Self-check rounds</h2><ol>${t.iterations.map((i) =>
       `<li>Score <b>${i.score.toFixed(2)}</b> with ${i.k} passages <div class="sub">${i.issues.length ? esc(i.issues.join("; ")) : "All checks passed"}</div></li>`).join("")}</ol></section>`;
   }
   return "";
@@ -263,14 +320,14 @@ python -m pmra.cli export</pre><p class="note">The comparison table appears here
 
 // ---------------- boot ----------------
 (async function boot() {
-  renderExamples(); route();
+  renderExamples(); setAgentHelp(); route();
   const [index, ext, bench, reg] = await Promise.allSettled(["data/index.json", "data/extractions.json", "data/benchmarks.json", "data/registry.json"].map(getJSON));
   if (index.status === "fulfilled") {
     const docs = {};
     index.value.forEach((c) => (docs[c.doc_id] ||= c.meta));
-    $("#corpus-list").innerHTML = Object.values(docs).map((m) => `<li>${esc(m.fund)}<small>${esc(m.strategy)} · ${esc(m.report_date)}</small></li>`).join("");
+    $("#corpus-list").innerHTML = Object.values(docs).map((m) => `<li><span class="sdot" style="background:${stratColor(m.strategy)}"></span><span>${esc(m.fund)}<small>${esc(m.strategy)} · ${esc(m.report_date)}</small></span></li>`).join("");
   }
-  if (ext.status === "fulfilled") { state.extractions = ext.value; renderReview(); }
+  if (ext.status === "fulfilled") { state.extractions = ext.value; renderFunds(ext.value); renderReview(); }
   if (bench.status === "fulfilled") { state.benchmarks = bench.value; renderBench(); }
   if (reg.status === "fulfilled") { state.registry = reg.value; renderModels(); }
 })();
