@@ -63,8 +63,8 @@ cd .. && npm run local              # http://localhost:8888, no install needed
 Use Claude instead of the offline baseline:
 
 ```bash
-export PMRA_PROVIDER=anthropic ANTHROPIC_API_KEY=sk-ant-...
-export PMRA_MODEL=claude-sonnet-5-5       # any model id your key can use
+export PMRA_PROVIDER=groq GROQ_API_KEY=gsk_...
+export PMRA_MODEL=openai/gpt-oss-120b     # or: PMRA_PROVIDER=anthropic ANTHROPIC_API_KEY=sk-ant-...
 python -m pmra.cli bench                  # logged as a separate model version
 python -m pmra.cli export
 ```
@@ -79,11 +79,13 @@ cost; the defaults in `config.py` are placeholders.
 2. Netlify → Add new site → Import from Git. `netlify.toml` sets publish dir `web` and
    functions dir `netlify/functions`; leave build settings as detected.
 3. Optional, for LLM mode: Site configuration → Environment variables →
-   `ANTHROPIC_API_KEY`, `PMRA_MODEL`, `PRICE_IN_PER_MTOK`, `PRICE_OUT_PER_MTOK`.
+   `GROQ_API_KEY` (uses `openai/gpt-oss-120b` on Groq by default) or `ANTHROPIC_API_KEY`.
+   Optional overrides: `PMRA_PROVIDER` (`groq` / `anthropic`), `PMRA_MODEL`,
+   `PRICE_IN_PER_MTOK`, `PRICE_OUT_PER_MTOK`, `GROQ_REASONING_EFFORT` (`low` / `medium` / `high`).
    Without a key the site runs the offline baseline, so the demo never breaks.
 4. Or from the CLI: `npm i -g netlify-cli && netlify deploy --prod`.
 
-Function calls to Claude can take several seconds. Netlify's default synchronous function
+LLM calls can take several seconds (Groq is usually fastest). Netlify's default synchronous function
 timeout is short, so if planner + synthesis runs time out, raise the function timeout in
 your Netlify plan settings or use the "Single pass" agent.
 

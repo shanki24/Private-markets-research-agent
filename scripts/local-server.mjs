@@ -1,5 +1,5 @@
 // Zero-dependency local server: serves /web and routes /api/* to the Netlify functions.
-// Usage: node scripts/local-server.mjs   (set ANTHROPIC_API_KEY for LLM mode)
+// Usage: node scripts/local-server.mjs   (set GROQ_API_KEY or ANTHROPIC_API_KEY for LLM mode)
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
@@ -28,4 +28,4 @@ createServer(async (req, res) => {
     res.writeHead(200, { "content-type": TYPES[extname(path)] || "application/octet-stream" });
     res.end(body);
   } catch { res.writeHead(404); res.end("Not found"); }
-}).listen(port, () => console.log(`Research desk on http://localhost:${port}  (LLM mode: ${process.env.ANTHROPIC_API_KEY ? "on" : "offline"})`));
+}).listen(port, () => console.log(`Research desk on http://localhost:${port}  (LLM mode: ${process.env.GROQ_API_KEY ? "Groq" : process.env.ANTHROPIC_API_KEY ? "Anthropic" : "offline"})`));

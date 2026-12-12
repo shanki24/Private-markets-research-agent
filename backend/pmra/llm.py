@@ -59,6 +59,8 @@ class LLM:
             text, tin, tout = self._anthropic(system, user, max_tokens)
         elif self.provider == "openai":
             text, tin, tout = self._openai(system, user, max_tokens)
+        elif self.provider == "groq":
+            text, tin, tout = self._groq(system, user, max_tokens)
         elif self.provider.startswith("hf:"):
             text, tin, tout = self._hf_local(system, user, max_tokens)
         else:
@@ -91,6 +93,24 @@ class LLM:
         r.raise_for_status()
         d = r.json()
         return d["choices"][0]["message"]["content"], d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
+
+    def _groq(self, system, user, max_tokens):
+        """Groq's OpenAI-compatible API (e.g. openai/gpt-oss-120b)."""
+        body = {"model": self.model, "temperature": self.temperature,
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                "max_completion_tokens": max_tokens}
+        if "gpt-oss" in self.model:
+            # reasoning tokens count toward the budget; keep room for the answer
+            body["max_completion_tokens"] = max_tokens + 2048
+            body["reasoning_effort"] = os.getenv("GROQ_REASONING_EFFORT", "low")
+        r = requests.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
+            json=body, timeout=120,
+        )
+        r.raise_for_status()
+        d = r.json()
+        return (d["choices"][0]["message"]["content"] or ""), d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
 
     def _hf_local(self, system, user, max_tokens):
         """hf:<base>[@<adapter>] runs a local (optionally QLoRA-adapted) model."""

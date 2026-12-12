@@ -18,7 +18,7 @@ CHUNK_OVERLAP = int(os.getenv("PMRA_CHUNK_OVERLAP", 20))
 TOP_K = int(os.getenv("PMRA_TOP_K", 5))
 
 # Provider: "offline" (deterministic extractive baseline, no key needed),
-# "anthropic", "openai", or "hf:<path-or-hub-id>[@<adapter-path>]" for local models.
+# "anthropic", "openai", "groq", or "hf:<path-or-hub-id>[@<adapter-path>]" for local models.
 PROVIDER = os.getenv("PMRA_PROVIDER", "offline")
 MODEL = os.getenv("PMRA_MODEL", "claude-sonnet-5-5")
 JUDGE_MODEL = os.getenv("PMRA_JUDGE_MODEL", "claude-haiku-5-5")
@@ -28,6 +28,7 @@ JUDGE_MODEL = os.getenv("PMRA_JUDGE_MODEL", "claude-haiku-5-5")
 PRICING: dict[str, tuple[float, float]] = {
     "claude-sonnet-5-5": (float(os.getenv("PRICE_SONNET_IN", 3.0)), float(os.getenv("PRICE_SONNET_OUT", 15.0))),
     "claude-haiku-5-5": (float(os.getenv("PRICE_HAIKU_IN", 1.0)), float(os.getenv("PRICE_HAIKU_OUT", 5.0))),
+    "openai/gpt-oss-120b": (float(os.getenv("PRICE_GROQ_IN", 0.33)), float(os.getenv("PRICE_GROQ_OUT", 0.71))),
     "offline": (0.0, 0.0),
 }
 
